@@ -1,11 +1,13 @@
 rules_version = '2';
 
-// Blind Tasting v1. Locked down 2026-12-20 ahead of the v2 rewrite.
+// Blind Tasting v1. Locked down 2026-12-20 ahead of the v2 rewrite, and READ-ONLY since
+// 2026-12-21, when tasting.hallofmirth.us moved to v2 (geissgold/tasting). Nothing can be
+// created, changed or deleted; reads are unchanged so old results stay viewable until the
+// Firebase data is deleted about a month later.
 // - Tastings can be opened by ID (join link) but never listed, except a host's own.
 // - Responses (ratings + notes) are private to their author and the host until the
 //   tasting is closed; after that, signed-in people with the link can read them,
 //   because the Final Results page computes averages in the browser.
-// - Responses can only be written by their author, and only while the tasting is open.
 // - Collection-group reads of all responses are no longer allowed.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -14,18 +16,9 @@ service cloud.firestore {
     }
 
     match /tastings/{tastingId} {
-      function isHost() {
-        return signedIn() && resource.data.createdBy == request.auth.uid;
-      }
-
       allow get: if signedIn();
       allow list: if signedIn() && resource.data.createdBy == request.auth.uid;
-      allow create: if signedIn()
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.status == 'open';
-      allow update: if isHost()
-        && request.resource.data.createdBy == resource.data.createdBy;
-      allow delete: if isHost();
+      allow write: if false;
 
       match /responses/{userId} {
         function tasting() {
@@ -37,11 +30,7 @@ service cloud.firestore {
           || tasting().createdBy == request.auth.uid
           || tasting().status == 'closed'
         );
-        allow create, update: if signedIn()
-          && request.auth.uid == userId
-          && tasting().status == 'open'
-          && request.resource.data.keys().hasOnly(['ratings', 'notes', 'displayName', 'submittedAt']);
-        allow delete: if signedIn() && request.auth.uid == userId;
+        allow write: if false;
       }
     }
   }
